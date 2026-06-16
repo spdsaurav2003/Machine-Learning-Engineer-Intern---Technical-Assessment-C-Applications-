@@ -1,0 +1,12 @@
+build/
+build-*/
+*.o
+*.exe
+*.dll
+*.lib
+*.so
+ml/dataset/*
+__pycache__/
+*.pyc
+.vscode/
+.idea/

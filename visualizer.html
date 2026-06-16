@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3-DOF Robotic Arm Control Visualizer</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        :root {
+            --bg-color: #0b0f19;
+            --panel-bg: rgba(17, 24, 39, 0.75);
+            --primary: #06b6d4; /* cyan */
+            --secondary: #ec4899; /* pink */
+            --accent: #10b981; /* emerald */
+            --danger: #ef4444; /* red */
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --border: rgba(255, 255, 255, 0.08);
+            --font-main: 'Inter', sans-serif;
+            --font-title: 'Outfit', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Fullscreen Viewport */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Glassmorphic Side Panels */
+        .panel {
+            position: absolute;
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            z-index: 10;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+        }
+
+        #control-panel {
+            top: 20px;
+            left: 20px;
+            width: 360px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+
+        #telemetry-panel {
+            top: 20px;
+            right: 20px;
+            width: 340px;
+        }
+
+        /* Typography */
+        h1 {
+            font-family: var(--font-title);
+            font-size: 1.5rem;
+            font-weight: 800;
+            margin-bottom: 6px;
+            background: linear-gradient(to right, #00f2fe, #4facfe);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        h2 {
+            font-family: var(--font-title);
+            font-size: 1.1rem;
+            font-weight: 600;
+            margin-top: 20px;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .subtitle {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 20px;
+        }
+
+        /* Inputs & Controls */
+        .control-group {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        input[type="range"] {
+            flex-grow: 1;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            -webkit-appearance: none;
+            accent-color: var(--primary);
+        }
+
+        .slider-value {
+            font-family: monospace;
+            font-size: 0.9rem;
+            width: 55px;
+            text-align: right;
+            font-weight: 600;
+        }
+
+        /* Buttons */
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        button {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        button.active {
+            background: var(--primary);
+            color: var(--bg-color);
+            border-color: var(--primary);
+            box-shadow: 0 0 12px rgba(6, 182, 212, 0.4);
+        }
+
+        button.active-secondary {
+            background: var(--secondary);
+            color: var(--text-main);
+            border-color: var(--secondary);
+            box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+        }
+
+        /* Telemetry Cards */
+        .telemetry-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+            font-size: 0.85rem;
+        }
+
+        .telemetry-row:last-child {
+            border-bottom: none;
+        }
+
+        .telemetry-label {
+            color: var(--text-muted);
+        }
+
+        .telemetry-value {
+            font-family: monospace;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .badge {
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .badge-success {
+            background: rgba(16, 185, 129, 0.2);
+            color: var(--accent);
+        }
+
+        .badge-danger {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+        }
+
+        .badge-warning {
+            background: rgba(245, 158, 11, 0.2);
+            color: #f59e0b;
+        }
+
+        /* Loading Overlay */
+        #loading-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-color);
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Mode Selection Buttons styling */
+        .solver-btn-container {
+            display: flex;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 10px;
+            padding: 4px;
+            border: 1px solid var(--border);
+            margin-bottom: 20px;
+        }
+
+        .solver-btn {
+            flex: 1;
+            border: none;
+            padding: 8px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+        }
+
+        .solver-btn.active-primary {
+            background: var(--primary);
+            color: var(--bg-color);
+            box-shadow: 0 2px 8px rgba(6, 182, 212, 0.3);
+        }
+
+        .solver-btn.active-secondary {
+            background: var(--secondary);
+            color: white;
+            box-shadow: 0 2px 8px rgba(236, 72, 153, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div id="loading-overlay">
+        <div class="spinner"></div>
+        <div style="font-family: var(--font-title); font-size: 1.2rem; font-weight: 600;">Loading WebGL & ONNX Engine...</div>
+        <div id="loading-status" style="font-size: 0.85rem; color: var(--text-muted);">Downloading model weights...</div>
+    </div>
+
+    <!-- 3D Canvas Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Left Controls Panel -->
+    <div id="control-panel" class="panel">
+        <h1><i class="fa-solid fa-robot"></i> 3-DOF Arm Control</h1>
+        <div class="subtitle">Analytical vs Machine Learning Solvers</div>
+
+        <div class="solver-btn-container">
+            <button id="btn-analytical" class="solver-btn active-primary">Algorithmic (Exact)</button>
+            <button id="btn-ml" class="solver-btn">Neural Net (ONNX)</button>
+        </div>
+
+        <h2><i class="fa-solid fa-crosshairs"></i> Target End-Effector</h2>
+        
+        <div class="control-group">
+            <label>Coordinate X (meters)</label>
+            <div class="slider-container">
+                <input type="range" id="slider-x" min="-0.65" max="0.65" step="0.01" value="0.25">
+                <div id="val-x" class="slider-value">0.25m</div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Coordinate Y (meters)</label>
+            <div class="slider-container">
+                <input type="range" id="slider-y" min="-0.65" max="0.65" step="0.01" value="0.15">
+                <div id="val-y" class="slider-value">0.15m</div>
+            </div>
+        </div>
+
+        <div class="control-group">
+            <label>Coordinate Z (meters)</label>
+            <div class="slider-container">
+                <input type="range" id="slider-z" min="0.0" max="0.65" step="0.01" value="0.30">
+                <div id="val-z" class="slider-value">0.30m</div>
+            </div>
+        </div>
+
+        <h2><i class="fa-solid fa-shield-halved"></i> Obstacle Settings</h2>
+        
+        <div class="control-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <label style="margin-bottom: 0;">Obstacle Center Z</label>
+                <button id="btn-toggle-obstacle" style="flex: none; padding: 4px 10px; font-size: 0.7rem; border-radius: 6px;" class="active">Enabled</button>
+            </div>
+            <div class="slider-container">
+                <input type="range" id="slider-obs-z" min="0.05" max="0.55" step="0.01" value="0.30">
+                <div id="val-obs-z" class="slider-value">0.30m</div>
+            </div>
+        </div>
+
+        <h2><i class="fa-solid fa-play"></i> Simulation Control</h2>
+        <div class="btn-group">
+            <button id="btn-replan"><i class="fa-solid fa-rotate-right"></i> Replan Path</button>
+            <button id="btn-run-sim"><i class="fa-solid fa-play"></i> Execute Path</button>
+        </div>
+    </div>
+
+    <!-- Right Telemetry Panel -->
+    <div id="telemetry-panel" class="panel">
+        <h1><i class="fa-solid fa-gauge-high"></i> Live Telemetry</h1>
+        <div class="subtitle">Joint state & tracking metrics</div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Solver State</span>
+            <span id="tel-solver-status" class="badge badge-success">OK</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Inference Time</span>
+            <span id="tel-inference-time" class="telemetry-value">0.90 μs</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Joint 1 (Base Yaw)</span>
+            <span id="tel-joint1" class="telemetry-value">0.00°</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Joint 2 (Shoulder Pitch)</span>
+            <span id="tel-joint2" class="telemetry-value">0.00°</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Joint 3 (Elbow Pitch)</span>
+            <span id="tel-joint3" class="telemetry-value">0.00°</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">End-Effector (Actual)</span>
+            <span id="tel-actual-pos" class="telemetry-value">(0.400, 0.000, 0.300)</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Target Deviation</span>
+            <span id="tel-pos-error" class="telemetry-value">0.00 mm</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Obstacle Distance</span>
+            <span id="tel-obs-dist" class="telemetry-value">Safe (> 0.2m)</span>
+        </div>
+
+        <div class="telemetry-row">
+            <span class="telemetry-label">Collision Status</span>
+            <span id="tel-collision-status" class="badge badge-success">No Collision</span>
+        </div>
+    </div>
+
+    <!-- Load Three.js, OrbitControls, and ONNX Runtime Web via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+
+    <script>
+        // Global error logging for easier debugging
+        window.onerror = function(msg, url, line, col, error) {
+            console.error("Global JS Error caught:", msg, "at", url, ":", line, ":", col, error);
+            const statusEl = document.getElementById('loading-status');
+            if (statusEl) {
+                statusEl.innerHTML = 
+                    `<span style="color: var(--danger); font-weight: bold;">Global JS Error Caught:</span><br>` +
+                    `<span style="color: white; font-family: monospace; font-size: 0.8rem; display: inline-block; text-align: left; background: rgba(0,0,0,0.5); padding: 8px; border-radius: 4px; margin-top: 5px; max-width: 90%; word-break: break-all;">` +
+                    `${msg}<br>at ${url}:${line}:${col}</span><br><br>` +
+                    `<span style="color: #f59e0b; font-weight: bold;">Recommendation:</span><br>` +
+                    `<span style="color: white; font-size: 0.85rem;">Embedded preview limitations might prevent WebGL/WASM execution.<br>` +
+                    `Try opening <a href="http://localhost:8000/visualizer.html" target="_blank" style="color: var(--primary); text-decoration: underline;">http://localhost:8000/visualizer.html</a> in Chrome/Firefox/Edge.</span>`;
+            }
+            const spinner = document.querySelector('.spinner');
+            if (spinner) {
+                spinner.style.borderTopColor = 'var(--danger)';
+                spinner.style.animation = 'none';
+            }
+            return false;
+        };
+
+        // Global App Configurations & State
+        const config = {
+            L1: 0.3,
+            L2: 0.25,
+            L3: 0.15,
+            JOINT_LIMIT: Math.PI
+        };
+
+        const state = {
+            solverMode: 'analytical', // 'analytical' or 'ml'
+            target: new THREE.Vector3(0.25, 0.15, 0.30),
+            joints: { t1: 0, t2: 0, t3: 0 },
+            actualPos: new THREE.Vector3(0.4, 0, 0.3),
+            obstacle: {
+                center: new THREE.Vector3(0.27, 0.125, 0.30),
+                radius: 0.08,
+                enabled: true
+            },
+            executing: false,
+            trajectory: [],
+            execStep: 0,
+            inferenceTimeUs: 0.90
+        };
+
+        // Initialize Kinematics Logic in JS
+        class Kinematics {
+            forwardKinematics(t1, t2, t3) {
+                const r = config.L2 * Math.cos(t2) + config.L3 * Math.cos(t2 + t3);
+                const x = r * Math.cos(t1);
+                const y = r * Math.sin(t1);
+                const z = config.L1 + config.L2 * Math.sin(t2) + config.L3 * Math.sin(t2 + t3);
+                return new THREE.Vector3(x, y, z);
+            }
+
+            inverseKinematics(x, y, z) {
+                const solutions = [];
+                let t1_sol1 = 0.0;
+                let t1_sol2 = 0.0;
+
+                if (Math.abs(x) < 1e-9 && Math.abs(y) < 1e-9) {
+                    t1_sol1 = 0.0;
+                    t1_sol2 = Math.PI;
+                } else {
+                    t1_sol1 = Math.atan2(y, x);
+                    t1_sol2 = Math.atan2(-y, -x);
+                }
+
+                const t1_candidates = [t1_sol1, t1_sol2];
+                const z_prime = z - config.L1;
+
+                for (const t1 of t1_candidates) {
+                    const r = x * Math.cos(t1) + y * Math.sin(t1);
+                    const d_sq = r * r + z_prime * z_prime;
+                    let cos_t3 = (d_sq - config.L2 * config.L2 - config.L3 * config.L3) / (2.0 * config.L2 * config.L3);
+
+                    if (cos_t3 < -1.0 - 1e-6 || cos_t3 > 1.0 + 1e-6) {
+                        continue;
+                    }
+                    cos_t3 = Math.max(-1.0, Math.min(1.0, cos_t3));
+
+                    const sin_t3_up = Math.sqrt(1.0 - cos_t3 * cos_t3);
+                    const sin_t3_down = -sin_t3_up;
+
+                    const t3_candidates = [
+                        Math.atan2(sin_t3_up, cos_t3),
+                        Math.atan2(sin_t3_down, cos_t3)
+                    ];
+
+                    for (const t3 of t3_candidates) {
+                        const A = config.L2 + config.L3 * cos_t3;
+                        const B = config.L3 * Math.sin(t3);
+                        const t2 = Math.atan2(A * z_prime - B * r, A * r + B * z_prime);
+
+                        const sol = { t1, t2, t3, isValid: true };
+                        if (this.isWithinLimits(sol)) {
+                            solutions.push(sol);
+                        }
+                    }
+                }
+                return solutions;
+            }
+
+            isWithinLimits(sol) {
+                const TOL = 1e-6;
+                return Math.abs(sol.t1) <= (config.JOINT_LIMIT + TOL) &&
+                       Math.abs(sol.t2) <= (config.JOINT_LIMIT + TOL) &&
+                       Math.abs(sol.t3) <= (config.JOINT_LIMIT + TOL);
+            }
+
+            selectBestSolution(solutions, current) {
+                if (solutions.length === 0) return null;
+                let best = null;
+                let minDist = Infinity;
+                for (const sol of solutions) {
+                    const d1 = sol.t1 - current.t1;
+                    const d2 = sol.t2 - current.t2;
+                    const d3 = sol.t3 - current.t3;
+                    const dist = d1*d1 + d2*d2 + d3*d3;
+                    if (dist < minDist) {
+                        minDist = dist;
+                        best = sol;
+                    }
+                }
+                return best;
+            }
+        }
+
+        const solver = new Kinematics();
+        let ortSession = null;
+
+        // 3D Scene Variables
+        let scene, camera, renderer, controls;
+        let armBase, armLink2, armLink3, armEffector;
+        let targetMesh, obstacleMesh;
+        let pathLine;
+
+        // Start Web Server / Page Initialization
+        window.addEventListener('DOMContentLoaded', async () => {
+            const success = init3D();
+            if (!success) {
+                console.warn("Skipping ONNX loading because 3D setup failed.");
+                return;
+            }
+            
+            setupEventListeners();
+            
+            // Load ONNX Model
+            try {
+                document.getElementById('loading-status').innerText = 'Initializing ONNX session...';
+                // Load model weights from the local ml folder
+                ortSession = await ort.InferenceSession.create('./ml/ik_model.onnx');
+                console.log('ONNX model loaded successfully!');
+                document.getElementById('loading-overlay').style.opacity = 0;
+                setTimeout(() => {
+                    document.getElementById('loading-overlay').style.display = 'none';
+                }, 500);
+            } catch (err) {
+                console.warn('Failed to load ONNX model directly:', err);
+                document.getElementById('loading-status').innerHTML = 
+                    `<span style="color: var(--danger);">ONNX session failed.</span><br>` +
+                    `Using CORS-restricted file:// protocol, or server port blocked.<br>` +
+                    `<span style="color: var(--primary);">Solving via Analytical fallback.</span>`;
+                setTimeout(() => {
+                    document.getElementById('loading-overlay').style.opacity = 0;
+                    setTimeout(() => {
+                        document.getElementById('loading-overlay').style.display = 'none';
+                    }, 500);
+                }, 4000);
+            }
+
+            // Perform initial compute
+            updateIK();
+        });
+
+        // Setup Three.js Scene
+        function init3D() {
+            try {
+                const container = document.getElementById('canvas-container');
+                if (!container) {
+                    throw new Error("Could not find canvas container element '#canvas-container'.");
+                }
+                
+                scene = new THREE.Scene();
+                scene.background = new THREE.Color(config.solverMode === 'analytical' ? 0x090c15 : 0x0b0f19);
+                
+                camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.01, 10);
+                camera.position.set(0.6, 0.6, 0.8);
+                
+                renderer = new THREE.WebGLRenderer({ antialias: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                container.appendChild(renderer.domElement);
+
+                controls = new THREE.OrbitControls(camera, renderer.domElement);
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+                controls.maxPolarAngle = Math.PI / 2 - 0.05; // don't go below floor
+                controls.minDistance = 0.2;
+                controls.maxDistance = 3.0;
+
+                // Lights
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+                scene.add(ambientLight);
+
+                const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                dirLight.position.set(2, 4, 3);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 1024;
+                dirLight.shadow.mapSize.height = 1024;
+                scene.add(dirLight);
+
+                // Ground Grid and Floor
+                const gridHelper = new THREE.GridHelper(2.0, 40, 0x06b6d4, 0x1e293b);
+                gridHelper.position.y = 0.001;
+                scene.add(gridHelper);
+
+                // Create Robot 3D Mesh
+                createRobotMesh();
+
+                // Create Target Position Mesh
+                const targetGeo = new THREE.SphereGeometry(0.015, 16, 16);
+                const targetMat = new THREE.MeshBasicMaterial({ color: 0x10b981, wireframe: false });
+                targetMesh = new THREE.Mesh(targetGeo, targetMat);
+                scene.add(targetMesh);
+
+                // Create Obstacle Mesh
+                const obsGeo = new THREE.SphereGeometry(state.obstacle.radius, 32, 32);
+                const obsMat = new THREE.MeshPhongMaterial({ 
+                    color: 0xef4444, 
+                    transparent: true, 
+                    opacity: 0.35,
+                    shininess: 80,
+                    specular: 0xffffff
+                });
+                obstacleMesh = new THREE.Mesh(obsGeo, obsMat);
+                scene.add(obstacleMesh);
+                updateObstaclePosition();
+
+                // Create path line
+                const pathMat = new THREE.LineBasicMaterial({ color: 0x06b6d4, linewidth: 2 });
+                const pathGeo = new THREE.BufferGeometry();
+                pathLine = new THREE.Line(pathGeo, pathMat);
+                scene.add(pathLine);
+
+                // Handle Resize
+                window.addEventListener('resize', () => {
+                    camera.aspect = window.innerWidth / window.innerHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(window.innerWidth, window.innerHeight);
+                });
+
+                animate();
+                return true;
+            } catch (e) {
+                console.error("WebGL/Three.js Initialization Failed:", e);
+                const statusEl = document.getElementById('loading-status');
+                if (statusEl) {
+                    statusEl.innerHTML = 
+                        `<span style="color: var(--danger); font-weight: bold;">WebGL / 3D Init Failed:</span><br>` +
+                        `<span style="color: var(--text-muted); font-size: 0.85rem;">${e.message}</span><br><br>` +
+                        `<span style="color: #f59e0b; font-weight: bold;">Recommendation:</span><br>` +
+                        `<span style="color: white; font-size: 0.85rem;">The IDE's embedded preview may not support WebGL.<br>` +
+                        `Please open <a href="http://localhost:8000/visualizer.html" target="_blank" style="color: var(--primary); text-decoration: underline;">http://localhost:8000/visualizer.html</a> in a standard web browser (Chrome, Edge, Firefox).</span>`;
+                }
+                const spinner = document.querySelector('.spinner');
+                if (spinner) {
+                    spinner.style.borderTopColor = 'var(--danger)';
+                    spinner.style.animation = 'none';
+                }
+                return false;
+            }
+        }
+
+        function createRobotMesh() {
+            // Materials
+            const linkMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.8 });
+            const jointMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
+
+            // Robot base group
+            armBase = new THREE.Group();
+            scene.add(armBase);
+
+            // Link 1 (Base Cylinder)
+            const baseGeo = new THREE.CylinderGeometry(0.04, 0.04, config.L1, 16);
+            // Move pivot to base center
+            baseGeo.translate(0, config.L1 / 2, 0);
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            armBase.add(baseMesh);
+
+            // Link 2 Group (Shoulder Joint Group)
+            armLink2 = new THREE.Group();
+            armLink2.position.set(0, config.L1, 0);
+            armBase.add(armLink2);
+
+            // Shoulder Joint sphere
+            const shJoint = new THREE.Mesh(new THREE.SphereGeometry(0.035, 16, 16), jointMat);
+            armLink2.add(shJoint);
+
+            // Link 2 Cylinder (Upper Arm)
+            const link2Geo = new THREE.CylinderGeometry(0.025, 0.020, config.L2, 16);
+            // Translate along link axis (we'll make it rotate around X/Z axis, pointing along vertical Y initially)
+            link2Geo.translate(0, config.L2 / 2, 0);
+            const link2Mesh = new THREE.Mesh(link2Geo, linkMat);
+            armLink2.add(link2Mesh);
+
+            // Link 3 Group (Elbow Joint Group)
+            armLink3 = new THREE.Group();
+            armLink3.position.set(0, config.L2, 0);
+            armLink2.add(armLink3);
+
+            // Elbow Joint sphere
+            const elJoint = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 16), jointMat);
+            armLink3.add(elJoint);
+
+            // Link 3 Cylinder (Forearm)
+            const link3Geo = new THREE.CylinderGeometry(0.018, 0.014, config.L3, 16);
+            link3Geo.translate(0, config.L3 / 2, 0);
+            const link3Mesh = new THREE.Mesh(link3Geo, linkMat);
+            armLink3.add(link3Mesh);
+
+            // End effector tip
+            armEffector = new THREE.Mesh(new THREE.SphereGeometry(0.012, 12, 12), jointMat);
+            armEffector.position.set(0, config.L3, 0);
+            armLink3.add(armEffector);
+        }
+
+        // Mapping: Robotics coords (X, Y, Z) to Three.js coords (z, x, y)
+        // Since Y is vertical in Three.js and Z is vertical in Robotics:
+        // Three_X = Robotics_Y
+        // Three_Y = Robotics_Z
+        // Three_Z = Robotics_X
+        function mapToThree(v) {
+            return new THREE.Vector3(v.y, v.z, v.x);
+        }
+
+        function updateObstaclePosition() {
+            obstacleMesh.position.copy(mapToThree(state.obstacle.center));
+            obstacleMesh.visible = state.obstacle.enabled;
+        }
+
+        // Core Inverse Kinematics Trigger
+        async function updateIK() {
+            const x = state.target.x;
+            const y = state.target.y;
+            const z = state.target.z;
+
+            // Move target mesh
+            targetMesh.position.copy(mapToThree(state.target));
+
+            let resolvedAngles = null;
+            let timeStart = performance.now();
+
+            if (state.solverMode === 'analytical') {
+                // Analytical solver
+                const sols = solver.inverseKinematics(x, y, z);
+                const best = solver.selectBestSolution(sols, state.joints);
+                if (best) {
+                    resolvedAngles = best;
+                }
+                state.inferenceTimeUs = (performance.now() - timeStart) * 1000.0;
+            } else {
+                // ML Solver (ONNX Web)
+                if (ortSession) {
+                    try {
+                        const inputTensor = new ort.Tensor('float32', Float32Array.from([x, y, z]), [1, 3]);
+                        const results = await ortSession.run({ input: inputTensor });
+                        const output = results.output.data;
+
+                        const predicted = {
+                            t1: output[0],
+                            t2: output[1],
+                            t3: output[2]
+                        };
+
+                        // Check model output validity
+                        const actPos = solver.forwardKinematics(predicted.t1, predicted.t2, predicted.t3);
+                        const err = state.target.distanceTo(actPos);
+                        
+                        if (err < 0.03) { // 30mm accuracy check
+                            resolvedAngles = predicted;
+                        } else {
+                            console.warn("ML result precision exceeded safety tolerance. Falling back to analytical solver.");
+                            const sols = solver.inverseKinematics(x, y, z);
+                            resolvedAngles = solver.selectBestSolution(sols, state.joints);
+                        }
+                    } catch (err) {
+                        console.error("ONNX inference failed, falling back to analytical solver:", err);
+                        const sols = solver.inverseKinematics(x, y, z);
+                        resolvedAngles = solver.selectBestSolution(sols, state.joints);
+                    }
+                } else {
+                    // Fallback to analytical if no session loaded
+                    const sols = solver.inverseKinematics(x, y, z);
+                    resolvedAngles = solver.selectBestSolution(sols, state.joints);
+                }
+                state.inferenceTimeUs = (performance.now() - timeStart) * 1000.0;
+            }
+
+            if (resolvedAngles) {
+                // Update joints
+                state.joints = {
+                    t1: resolvedAngles.t1,
+                    t2: resolvedAngles.t2,
+                    t3: resolvedAngles.t3
+                };
+                
+                // Update actual position from forward kinematics
+                state.actualPos = solver.forwardKinematics(state.joints.t1, state.joints.t2, state.joints.t3);
+                
+                // Update telemetry UI
+                document.getElementById('tel-solver-status').className = 'badge badge-success';
+                document.getElementById('tel-solver-status').innerText = 'OK';
+            } else {
+                // IK Solving Failed
+                document.getElementById('tel-solver-status').className = 'badge badge-danger';
+                document.getElementById('tel-solver-status').innerText = 'OUT OF REACH';
+            }
+
+            // Update mesh angles
+            updateArmJointAngles();
+            updateTelemetry();
+        }
+
+        // Apply DH joint orientations in Three.js coordinates
+        function updateArmJointAngles() {
+            // Joint 1: base yaw (around vertical Y axis in Three.js)
+            armBase.rotation.y = state.joints.t1;
+
+            // Joint 2: shoulder pitch (around horizontal X axis relative to base)
+            // Initially pointing straight up (Y), positive theta2 pitches forward (down relative to Z)
+            armLink2.rotation.z = state.joints.t2;
+
+            // Joint 3: elbow pitch (around horizontal X axis relative to shoulder)
+            armLink3.rotation.z = state.joints.t3;
+        }
+
+        // Calculate and display stats
+        function updateTelemetry() {
+            document.getElementById('tel-inference-time').innerText = state.inferenceTimeUs.toFixed(2) + ' μs';
+            
+            document.getElementById('tel-joint1').innerText = (state.joints.t1 * 180.0 / Math.PI).toFixed(2) + '°';
+            document.getElementById('tel-joint2').innerText = (state.joints.t2 * 180.0 / Math.PI).toFixed(2) + '°';
+            document.getElementById('tel-joint3').innerText = (state.joints.t3 * 180.0 / Math.PI).toFixed(2) + '°';
+
+            document.getElementById('tel-actual-pos').innerText = 
+                `(${state.actualPos.x.toFixed(3)}, ${state.actualPos.y.toFixed(3)}, ${state.actualPos.z.toFixed(3)})`;
+            
+            const err_mm = state.target.distanceTo(state.actualPos) * 1000.0;
+            document.getElementById('tel-pos-error').innerText = err_mm.toFixed(2) + ' mm';
+            if (err_mm > 5.0) {
+                document.getElementById('tel-pos-error').style.color = 'var(--secondary)';
+            } else {
+                document.getElementById('tel-pos-error').style.color = 'var(--accent)';
+            }
+
+            // Obstacle check
+            if (state.obstacle.enabled) {
+                const actualThree = mapToThree(state.actualPos);
+                const obsThree = mapToThree(state.obstacle.center);
+                const dist = actualThree.distanceTo(obsThree) - state.obstacle.radius;
+                
+                if (dist <= 0) {
+                    document.getElementById('tel-collision-status').className = 'badge badge-danger';
+                    document.getElementById('tel-collision-status').innerText = 'COLLISION! ❌';
+                    document.getElementById('tel-obs-dist').innerText = '0.00 mm';
+                } else {
+                    document.getElementById('tel-collision-status').className = 'badge badge-success';
+                    document.getElementById('tel-collision-status').innerText = 'No Collision';
+                    document.getElementById('tel-obs-dist').innerText = (dist * 1000.0).toFixed(1) + ' mm';
+                }
+            } else {
+                document.getElementById('tel-collision-status').className = 'badge badge-success';
+                document.getElementById('tel-collision-status').innerText = 'Disabled';
+                document.getElementById('tel-obs-dist').innerText = 'Disabled';
+            }
+        }
+
+        // Setup DOM event listeners
+        function setupEventListeners() {
+            // Sliders
+            setupSlider('slider-x', 'val-x', 'x', (v) => { state.target.x = v; updateIK(); });
+            setupSlider('slider-y', 'val-y', 'y', (v) => { state.target.y = v; updateIK(); });
+            setupSlider('slider-z', 'val-z', 'z', (v) => { state.target.z = v; updateIK(); });
+
+            setupSlider('slider-obs-z', 'val-obs-z', 'obs-z', (v) => { 
+                state.obstacle.center.z = v; 
+                updateObstaclePosition(); 
+                updateIK();
+            });
+
+            // Buttons
+            document.getElementById('btn-analytical').addEventListener('click', () => {
+                state.solverMode = 'analytical';
+                document.getElementById('btn-analytical').className = 'solver-btn active-primary';
+                document.getElementById('btn-ml').className = 'solver-btn';
+                scene.background = new THREE.Color(0x090c15);
+                updateIK();
+            });
+
+            document.getElementById('btn-ml').addEventListener('click', () => {
+                state.solverMode = 'ml';
+                document.getElementById('btn-ml').className = 'solver-btn active-secondary';
+                document.getElementById('btn-analytical').className = 'solver-btn';
+                scene.background = new THREE.Color(0x0b0f19);
+                updateIK();
+            });
+
+            document.getElementById('btn-toggle-obstacle').addEventListener('click', () => {
+                state.obstacle.enabled = !state.obstacle.enabled;
+                const btn = document.getElementById('btn-toggle-obstacle');
+                if (state.obstacle.enabled) {
+                    btn.className = 'active';
+                    btn.innerText = 'Enabled';
+                } else {
+                    btn.className = '';
+                    btn.innerText = 'Disabled';
+                }
+                updateObstaclePosition();
+                updateIK();
+            });
+
+            // Replan & Execute buttons
+            document.getElementById('btn-replan').addEventListener('click', replanTrajectory);
+            document.getElementById('btn-run-sim').addEventListener('click', runSimulation);
+        }
+
+        function setupSlider(sliderId, valueId, suffix, callback) {
+            const slider = document.getElementById(sliderId);
+            const valueSpan = document.getElementById(valueId);
+            slider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                valueSpan.innerText = val.toFixed(2) + 'm';
+                callback(val);
+            });
+        }
+
+        // Replan path around obstacle
+        function replanTrajectory() {
+            // Clear previous path
+            pathLine.geometry.setFromPoints([]);
+
+            // Simple potential field / target lifting path planner
+            const start = new THREE.Vector3(0.4, 0, 0.3);
+            const goal = state.target.clone();
+
+            const points = [];
+            const steps = 100;
+            
+            // Check if direct line collides with obstacle
+            let collision = false;
+            if (state.obstacle.enabled) {
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const pt = new THREE.Vector3().lerpVectors(start, goal, t);
+                    if (pt.distanceTo(state.obstacle.center) < state.obstacle.radius + 0.02) {
+                        collision = true;
+                        break;
+                    }
+                }
+            }
+
+            if (collision) {
+                // Replan trajectory using a parabolic lift over the obstacle
+                console.log("Path collision detected. Replanning lift...");
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const pt = new THREE.Vector3().lerpVectors(start, goal, t);
+                    
+                    // Add quadratic lift height
+                    const h = 0.15 * Math.sin(t * Math.PI);
+                    pt.z += h;
+                    
+                    points.push(mapToThree(pt));
+                }
+            } else {
+                // Standard straight line
+                for (let i = 0; i <= steps; i++) {
+                    const t = i / steps;
+                    const pt = new THREE.Vector3().lerpVectors(start, goal, t);
+                    points.push(mapToThree(pt));
+                }
+            }
+
+            state.trajectory = points;
+            pathLine.geometry.setFromPoints(points);
+        }
+
+        // Play path execution in simulation loop
+        function runSimulation() {
+            if (state.trajectory.length === 0) {
+                replanTrajectory();
+            }
+
+            state.executing = true;
+            state.execStep = 0;
+            document.getElementById('btn-run-sim').disabled = true;
+        }
+
+        // Three.js Render Animation Loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Execute trajectory tracking if running
+            if (state.executing && state.trajectory.length > 0) {
+                const targetThree = state.trajectory[state.execStep];
+                
+                // Map back to robotics coordinates for solver
+                // Three_X = Robotics_Y => Robotics_Y = Three_X
+                // Three_Y = Robotics_Z => Robotics_Z = Three_Y
+                // Three_Z = Robotics_X => Robotics_X = Three_Z
+                state.target.set(targetThree.z, targetThree.x, targetThree.y);
+                
+                updateIK();
+
+                state.execStep++;
+                if (state.execStep >= state.trajectory.length) {
+                    state.executing = false;
+                    document.getElementById('btn-run-sim').disabled = false;
+                    console.log("Trajectory execution complete.");
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+</html>
